@@ -1,9 +1,23 @@
 const puppeteer = require('puppeteer-core');
 const path = require('path');
+const { execSync } = require('child_process');
+
+function findChrome() {
+    const candidates = [
+        '/usr/bin/google-chrome',
+        '/usr/bin/google-chrome-stable',
+        '/usr/bin/chromium-browser',
+        '/usr/bin/chromium'
+    ];
+    for (const c of candidates) {
+        try { execSync(`test -f ${c}`); return c; } catch {}
+    }
+    throw new Error('Chrome not found');
+}
 
 (async () => {
     const browser = await puppeteer.launch({
-        executablePath: '/usr/bin/google-chrome',
+        executablePath: findChrome(),
         args: ['--no-sandbox']
     });
     const page = await browser.newPage();

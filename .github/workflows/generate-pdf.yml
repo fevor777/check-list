@@ -1,0 +1,43 @@
+name: Generate Checklist PDF
+
+on:
+  workflow_dispatch:
+    inputs:
+      month:
+        description: 'Start month (01-12)'
+        required: true
+        type: string
+      year:
+        description: 'Start year (e.g. 2026)'
+        required: true
+        type: string
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - run: npm install
+
+      - name: Generate HTML checklist
+        run: node generate-check-list.js ${{ inputs.month }} ${{ inputs.year }}
+
+      - name: Install Chrome dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable || true
+          which google-chrome || sudo apt-get install -y chromium-browser
+
+      - name: Generate PDF
+        run: node generate-pdf.js
+
+      - name: Upload PDF
+        uses: actions/upload-artifact@v4
+        with:
+          name: checklist-${{ inputs.month }}-${{ inputs.year }}
+          path: checklist.pdf
