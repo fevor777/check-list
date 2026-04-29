@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Check List Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+        .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .controls label { font-weight: bold; }
+        .controls select, .controls button { padding: 8px 16px; font-size: 14px; border-radius: 4px; border: 1px solid #ccc; }
+        .controls button { background: #4285f4; color: white; border: none; cursor: pointer; font-weight: bold; }
+        .controls button:hover { background: #3367d6; }
+        #preview { background: white; display: inline-block; overflow: auto; }
+    </style>
+</head>
+<body>
+    <h2>📋 Check List Generator</h2>
+    <div class="controls">
+        <label>Месяц:</label>
+        <select id="month"></select>
+        <label>Год:</label>
+        <select id="year"></select>
+        <button onclick="generate()">Сгенерировать</button>
+        <button onclick="downloadPdf()">📥 Скачать PDF</button>
+    </div>
+    <div id="preview"></div>
+
+    <script>
+        const MONTHS = ['','Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+
+        // Base styles from sheet.css + inline styles from index.html
+        const BASE_CSS = '.ritz .waffle{table-layout:fixed;border-collapse:separate;border-spacing:0;}.ritz .waffle td,.ritz .waffle th{overflow:hidden;border:1px solid transparent;border-width:0 1px 1px 0;vertical-align:bottom;background-color:#fff;padding:0;margin:0;}.ritz .grid-container{overflow:auto;position:relative;}';
+        const STYLES = '.ritz .waffle a { color: inherit; }.ritz .waffle .s6{background-color:#ffffff;text-align:center;font-weight:bold;color:#000000;font-family:Arial;font-size:10pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s20{border-right:1px SOLID #000000;background-color:#ffffff;text-align:center;color:#000000;font-family:Arial;font-size:12pt;vertical-align:middle;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s3{border-right:1px SOLID #000000;background-color:#ffffff;text-align:center;color:#000000;font-family:Arial;font-size:12pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s14{border-right:1px SOLID #000000;background-color:#ffffff;}.ritz .waffle .s18{border-right:1px SOLID #000000;background-color:#ffffff;text-align:left;color:#000000;font-family:Arial;font-size:12pt;vertical-align:middle;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s1{border-bottom:1px SOLID #000000;background-color:#ffffff;text-align:left;color:#000000;font-family:Arial;font-size:12pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s15{background-color:#ffffff;text-align:left;color:#000000;font-family:Arial;font-size:10pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s17{border-bottom:1px SOLID #000000;background-color:#ffffff;text-align:center;font-weight:bold;color:#000000;font-family:Arial;font-size:10pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s2{border-bottom:1px SOLID #000000;background-color:#ffffff;}.ritz .waffle .s19{border-bottom:1px SOLID #000000;border-right:1px SOLID #000000;background-color:#ffffff;text-align:left;color:#000000;font-family:Arial;font-size:12pt;vertical-align:middle;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s4{border-bottom:1px SOLID #000000;border-right:1px SOLID #000000;background-color:#ffffff;text-align:center;color:#000000;font-family:Arial;font-size:12pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s13{border-bottom:2px SOLID #000000;border-right:1px SOLID #000000;background-color:#efefef;text-align:left;color:#000000;font-family:Arial;font-size:10pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s0{background-color:#ffffff;text-align:left;color:#000000;font-family:Arial;font-size:12pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s9{border-right:1px SOLID #000000;background-color:#ffffff;text-align:left;color:#666666;font-family:Arial;font-size:12pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s22{background-color:#ffffff;text-align:left;color:#000000;font-family:Arial;font-size:10pt;vertical-align:middle;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s11{border-bottom:2px SOLID #000000;border-right:1px SOLID #cccccc;background-color:#efefef;text-align:left;color:#000000;font-family:Arial;font-size:10pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s8{border-bottom:1px SOLID #000000;border-right:1px SOLID #000000;background-color:#ffffff;text-align:center;color:#000000;font-family:Arial;font-size:12pt;vertical-align:middle;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s21{border-bottom:2px SOLID #000000;border-right:1px SOLID #000000;background-color:#ffffff;text-align:left;color:#000000;font-family:Arial;font-size:10pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s7{border-bottom:1px SOLID #000000;border-right:1px SOLID #000000;background-color:#efefef;text-align:center;color:#000000;font-family:Arial;font-size:12pt;vertical-align:middle;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s12{border-bottom:2px SOLID #000000;border-right:1px SOLID #cccccc;background-color:#ffffff;text-align:left;color:#000000;font-family:Arial;font-size:10pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s5{border-bottom:1px SOLID #000000;border-right:1px SOLID #000000;background-color:#ffffff;text-align:center;color:#000000;font-family:Arial;font-size:15pt;vertical-align:middle;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s10{border-bottom:2px SOLID #000000;border-right:1px SOLID #000000;background-color:#ffffff;text-align:left;color:#666666;font-family:Arial;font-size:12pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle .s16{border-bottom:1px SOLID #000000;background-color:#ffffff;text-align:left;color:#000000;font-family:Arial;font-size:10pt;vertical-align:bottom;white-space:nowrap;direction:ltr;padding:0px 3px 0px 3px;}.ritz .waffle thead{visibility:collapse;}';
+
+        // Populate selects
+        const monthSel = document.getElementById('month');
+        const yearSel = document.getElementById('year');
+        for (let m = 1; m <= 12; m++) {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = MONTHS[m];
+            monthSel.appendChild(opt);
+        }
+        const now = new Date();
+        for (let y = now.getFullYear() - 2; y <= now.getFullYear() + 5; y++) {
+            const opt = document.createElement('option');
+            opt.value = y;
+            opt.textContent = y;
+            yearSel.appendChild(opt);
+        }
+        monthSel.value = now.getMonth() + 1;
+        yearSel.value = now.getFullYear();
+
+        function getDaysInMonth(year, month) {
+            return new Date(year, month, 0).getDate();
+        }
+
+        function isWeekend(year, month, day) {
+            const dow = new Date(year, month - 1, day).getDay();
+            return dow === 0 || dow === 6;
+        }
+
+        function getMonthData(year, month) {
+            if (month > 12) { month -= 12; year++; }
+            const numDays = getDaysInMonth(year, month);
+            const weekends = new Set();
+            for (let d = 1; d <= numDays; d++) {
+                if (isWeekend(year, month, d)) weekends.add(d);
+            }
+            return { year, month, numDays, weekends, name: `${MONTHS[month]}, ${year}` };
+        }
+
+        function dayClass(day, weekends) {
+            return weekends.has(day) ? 's7' : 's8';
+        }
+
+        function taskCellClass(day, weekends, isLast) {
+            if (isLast) return weekends.has(day) ? 's13' : 's21';
+            return weekends.has(day) ? 's11' : 's12';
+        }
+
+        function genMonth(data, isFirst) {
+            const { numDays, weekends, name } = data;
+            const extra = 31 - numDays;
+            let html = '';
+
+            if (isFirst) {
+                html += '<tr style="height:20px"><td class="s0"></td><td class="s1"></td>';
+                for (let i = 0; i < numDays; i++) html += '<td class="s2"></td>';
+                for (let i = 0; i < extra; i++) html += '<td></td>';
+                html += '</tr>';
+            }
+
+            // Title row
+            html += '<tr style="height:32px">';
+            html += isFirst ? '<td class="s3"></td><td class="s4"></td>' : '<td class="s20"></td><td class="s8"></td>';
+            html += `<td class="s5" dir="ltr" colspan="${numDays}">${name}</td>`;
+            for (let i = 0; i < extra; i++) html += isFirst ? '<td class="s6" dir="ltr"></td>' : '<td class="s22"></td>';
+            html += '</tr>';
+
+            // Day numbers row
+            html += '<tr style="height:32px">';
+            html += isFirst ? '<td class="s3"></td><td class="s4"></td>' : '<td class="s20"></td><td class="s8"></td>';
+            for (let d = 1; d <= numDays; d++) html += `<td class="${dayClass(d, weekends)}">${d}</td>`;
+            for (let i = 0; i < extra; i++) html += isFirst ? '<td class="s6" dir="ltr"></td>' : '<td class="s22"></td>';
+            html += '</tr>';
+
+            // 5 task rows
+            for (let t = 1; t <= 5; t++) {
+                html += '<tr style="height:32px">';
+                html += `<td class="s9"></td><td class="s10">${t}</td>`;
+                for (let d = 1; d <= numDays; d++) html += `<td class="${taskCellClass(d, weekends, d === numDays)}"></td>`;
+                for (let i = 0; i < extra; i++) html += isFirst ? '<td class="s6" dir="ltr"></td>' : '<td></td>';
+                html += '</tr>';
+            }
+
+            return html;
+        }
+
+        function genSeparator() {
+            let html = '<tr style="height:20px"><td class="s14"></td><td class="s15"></td>';
+            for (let i = 0; i < 31; i++) html += '<td></td>';
+            html += '</tr>';
+            html += '<tr style="height:20px"><td class="s14"></td><td class="s16"></td>';
+            for (let i = 0; i < 31; i++) html += '<td class="s2"></td>';
+            html += '</tr>';
+            return html;
+        }
+
+        function generate() {
+            const startMonth = parseInt(monthSel.value);
+            const startYear = parseInt(yearSel.value);
+
+            const months = [
+                getMonthData(startYear, startMonth),
+                getMonthData(startYear, startMonth + 1),
+                getMonthData(startYear, startMonth + 2)
+            ];
+
+            // Column headers with th elements for width (same as index.html, hidden via visibility:collapse)
+            let colHeaders = '<th style="width:11px;"></th>';
+            colHeaders += '<th style="width:160px;"></th>';
+            for (let i = 0; i < 31; i++) colHeaders += '<th style="width:33px;"></th>';
+
+            let tbody = '';
+            for (let i = 0; i < 3; i++) {
+                if (i > 0) tbody += genSeparator();
+                tbody += genMonth(months[i], i === 0);
+            }
+
+            const tableHTML = `<style type="text/css">${BASE_CSS}${STYLES}</style><div class="ritz grid-container" dir="ltr"><table class="waffle" cellspacing="0" cellpadding="0"><thead><tr>${colHeaders}</tr></thead><tbody>${tbody}</tbody></table></div>`;
+
+            document.getElementById('preview').innerHTML = tableHTML;
+        }
+
+        async function downloadPdf() {
+            const preview = document.getElementById('preview');
+            if (!preview.innerHTML.trim()) {
+                generate();
+            }
+
+            const canvas = await html2canvas(preview, { scale: 2, backgroundColor: '#ffffff' });
+            const imgData = canvas.toDataURL('image/png');
+
+            const { jsPDF } = window.jspdf;
+            const imgWidth = canvas.width;
+            const imgHeight = canvas.height;
+
+            const pdfWidth = imgWidth + 40;
+            const pdfHeight = imgHeight + 40;
+
+            const pdf = new jsPDF({
+                orientation: pdfWidth > pdfHeight ? 'landscape' : 'portrait',
+                unit: 'px',
+                format: [pdfWidth, pdfHeight]
+            });
+
+            pdf.addImage(imgData, 'PNG', 20, 20, imgWidth, imgHeight);
+
+            const m = monthSel.value.toString().padStart(2, '0');
+            const y = yearSel.value;
+            pdf.save(`checklist-${m}-${y}.pdf`);
+        }
+
+        // Auto-generate on load
+        generate();
+    </script>
+</body>
+</html>
