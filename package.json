@@ -1,0 +1,9 @@
+{
+  "scripts": {
+    "generate": "node generate-check-list.js",
+    "pdf": "node generate-pdf.js"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.42.0"
+  }
+}
