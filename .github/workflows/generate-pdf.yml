@@ -4,13 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       month:
-        description: 'Start month (01-12)'
+        description: 'Month (01-12)'
         required: true
         type: string
       year:
-        description: 'Start year (e.g. 2026)'
+        description: 'Year (e.g. 2026)'
         required: true
         type: string
+
+      rows:
+        description: 'Number of checklist rows'
+        type: number
+        default: 7
 
 jobs:
   generate:
@@ -25,7 +30,11 @@ jobs:
       - run: npm install
 
       - name: Generate HTML checklist
-        run: node generate-check-list.js ${{ inputs.month }} ${{ inputs.year }}
+        env:
+          CHECKLIST_MONTH: ${{ inputs.month }}
+          CHECKLIST_YEAR: ${{ inputs.year }}
+          CHECKLIST_ROWS: ${{ inputs.rows }}
+        run: node generate-check-list.js "$CHECKLIST_MONTH" "$CHECKLIST_YEAR" "$CHECKLIST_ROWS"
 
       - name: Install Chrome dependencies
         run: |

@@ -8,16 +8,22 @@ const MONTH_NAMES = [
 
 const args = process.argv.slice(2);
 if (args.length < 2) {
-    console.error('Usage: node generate-check-list.js MM YYYY');
+    console.error('Usage: node generate-check-list.js MM YYYY [rows]');
     console.error('Example: node generate-check-list.js 03 2007');
     process.exit(1);
 }
 
-const startMonth = parseInt(args[0], 10);
-const startYear = parseInt(args[1], 10);
+const month = Number(args[0]);
+const year = Number(args[1]);
+const rowCount = Number(args[2] ?? 7);
 
-if (startMonth < 1 || startMonth > 12 || isNaN(startYear)) {
+if (!Number.isInteger(month) || month < 1 || month > 12 || !Number.isInteger(year)) {
     console.error('Invalid month or year');
+    process.exit(1);
+}
+
+if (!Number.isSafeInteger(rowCount) || rowCount < 1) {
+    console.error('Rows must be a positive integer');
     process.exit(1);
 }
 
@@ -31,7 +37,6 @@ function isWeekend(year, month, day) {
 }
 
 function getMonthData(year, month) {
-    if (month > 12) { month -= 12; year++; }
     const numDays = getDaysInMonth(year, month);
     const weekends = new Set();
     for (let d = 1; d <= numDays; d++) {
@@ -53,83 +58,48 @@ function taskCellClass(day, weekends, isLast) {
     return weekends.has(day) ? 's11' : 's12';
 }
 
-function genMonth(monthData, ri, isFirst) {
+function genMonth(monthData, rowCount) {
     const { numDays, weekends, name } = monthData;
     const extra = 31 - numDays;
     let rows = '';
+    let ri = 0;
 
-    if (isFirst) {
-        rows += `<tr style="height: 20px">${rowHeader(ri, 20)}<td class="s0"></td><td class="s1"></td>`;
-        for (let i = 0; i < numDays; i++) rows += '<td class="s2"></td>';
-        for (let i = 0; i < extra; i++) rows += '<td class="s6"></td>';
-        rows += '</tr>';
-        ri++;
-    }
+    rows += `<tr style="height: 20px">${rowHeader(ri, 20)}<td class="s0"></td><td class="s1"></td>`;
+    for (let i = 0; i < numDays; i++) rows += '<td class="s2"></td>';
+    for (let i = 0; i < extra; i++) rows += '<td class="s6"></td>';
+    rows += '</tr>';
+    ri++;
 
     // Title row
     rows += `<tr style="height: 32px">${rowHeader(ri, 32)}`;
-    rows += isFirst ? '<td class="s3"></td><td class="s4"></td>' : '<td class="s20"></td><td class="s8"></td>';
+    rows += '<td class="s3"></td><td class="s4"></td>';
     rows += `<td class="s5" dir="ltr" colspan="${numDays}">${name}</td>`;
-    for (let i = 0; i < extra; i++) rows += isFirst ? '<td class="s6" dir="ltr"></td>' : '<td class="s22"></td>';
+    for (let i = 0; i < extra; i++) rows += '<td class="s6" dir="ltr"></td>';
     rows += '</tr>';
     ri++;
 
     // Day numbers row
     rows += `<tr style="height: 32px">${rowHeader(ri, 32)}`;
-    rows += isFirst ? '<td class="s3"></td><td class="s4"></td>' : '<td class="s20"></td><td class="s8"></td>';
+    rows += '<td class="s3"></td><td class="s4"></td>';
     for (let d = 1; d <= numDays; d++) rows += `<td class="${dayClass(d, weekends)}">${d}</td>`;
-    for (let i = 0; i < extra; i++) rows += isFirst ? '<td class="s6" dir="ltr"></td>' : '<td class="s22"></td>';
+    for (let i = 0; i < extra; i++) rows += '<td class="s6" dir="ltr"></td>';
     rows += '</tr>';
     ri++;
 
-    // 5 task rows
-    for (let t = 1; t <= 5; t++) {
+    for (let t = 1; t <= rowCount; t++) {
         rows += `<tr style="height: 32px">${rowHeader(ri, 32)}`;
         rows += `<td class="s9"></td><td class="s10">${t}</td>`;
         for (let d = 1; d <= numDays; d++) rows += `<td class="${taskCellClass(d, weekends, d === numDays)}"></td>`;
-        for (let i = 0; i < extra; i++) rows += isFirst ? '<td class="s6" dir="ltr"></td>' : '<td class="s22"></td>';
+        for (let i = 0; i < extra; i++) rows += '<td class="s6" dir="ltr"></td>';
         rows += '</tr>';
         ri++;
     }
 
-    return { rows, ri };
+    return rows;
 }
 
-function genSeparator(ri, nextMonthDays) {
-    let rows = `<tr style="height: 20px">${rowHeader(ri, 20)}<td class="s14"></td><td class="s15"></td>`;
-    for (let i = 0; i < 31; i++) rows += '<td class="s14"></td>';
-    rows += '</tr>';
-    ri++;
-
-    rows += `<tr style="height: 20px">${rowHeader(ri, 20)}<td class="s14"></td><td class="s16"></td>`;
-    for (let i = 0; i < nextMonthDays; i++) rows += '<td class="s2"></td>';
-    for (let i = nextMonthDays; i < 31; i++) rows += '<td class="s14"></td>';
-    rows += '</tr>';
-    ri++;
-
-    return { rows, ri };
-}
-
-// Build 3 months
-const months = [
-    getMonthData(startYear, startMonth),
-    getMonthData(startYear, startMonth + 1),
-    getMonthData(startYear, startMonth + 2)
-];
-
-let tbody = '';
-let ri = 0;
-
-for (let i = 0; i < 3; i++) {
-    if (i > 0) {
-        const sep = genSeparator(ri, months[i].numDays);
-        tbody += sep.rows;
-        ri = sep.ri;
-    }
-    const m = genMonth(months[i], ri, i === 0);
-    tbody += m.rows;
-    ri = m.ri;
-}
+const monthData = getMonthData(year, month);
+const tbody = genMonth(monthData, rowCount);
 
 // Column headers
 let colHeaders = '<th class="row-header freezebar-origin-ltr"></th>';
@@ -148,5 +118,5 @@ const html = `<meta http-equiv="Content-Type" content="text/html; charset=utf-8"
 
 const outPath = path.resolve(__dirname, 'app.html');
 fs.writeFileSync(outPath, html);
-console.log(`Generated checklist: ${months.map(m => m.name).join(', ')}`);
+console.log(`Generated checklist: ${monthData.name}`);
 console.log(`Written to ${outPath}`);

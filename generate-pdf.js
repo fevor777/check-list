@@ -1,17 +1,18 @@
 const puppeteer = require('puppeteer-core');
 const path = require('path');
-const { execSync } = require('child_process');
+const { existsSync } = require('fs');
+const { pathToFileURL } = require('url');
 
 function findChrome() {
     const candidates = [
+        '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
         '/usr/bin/google-chrome',
         '/usr/bin/google-chrome-stable',
         '/usr/bin/chromium-browser',
         '/usr/bin/chromium'
     ];
-    for (const c of candidates) {
-        try { execSync(`test -f ${c}`); return c; } catch {}
-    }
+    const chrome = candidates.find(candidate => existsSync(candidate));
+    if (chrome) return chrome;
     throw new Error('Chrome not found');
 }
 
@@ -20,28 +21,27 @@ function findChrome() {
         executablePath: findChrome(),
         args: ['--no-sandbox']
     });
-    const page = await browser.newPage();
-    const htmlPath = 'file://' + path.resolve(__dirname, 'index.html');
-    await page.goto(htmlPath, { waitUntil: 'load' });
+    try {
+        const page = await browser.newPage();
+        const htmlUrl = pathToFileURL(path.resolve(__dirname, 'app.html'));
+        await page.goto(htmlUrl.href, { waitUntil: 'load' });
+        const { width, height } = await page.$eval('table.waffle', table => ({
+            width: table.scrollWidth,
+            height: table.scrollHeight
+        }));
 
-    const dims = await page.evaluate(() => {
-        const table = document.querySelector('table.waffle');
-        return { width: table.scrollWidth, height: table.scrollHeight };
-    });
-
-    const pxToIn = 1 / 96;
-    const w = (dims.width + 20) * pxToIn;
-    const h = (dims.height + 20) * pxToIn;
-
-    await page.pdf({
-        path: path.resolve(__dirname, 'checklist.pdf'),
-        printBackground: true,
-        displayHeaderFooter: false,
-        width: w + 'in',
-        height: h + 'in',
-        margin: { top: '2mm', right: '2mm', bottom: '2mm', left: '2mm' }
-    });
-
-    await browser.close();
-    console.log('checklist.pdf generated');
-})();
+        await page.pdf({
+            path: path.resolve(__dirname, 'checklist.pdf'),
+            printBackground: true,
+            width: `${width + 20}px`,
+            height: `${height + 20}px`,
+            margin: { top: '2mm', right: '2mm', bottom: '2mm', left: '2mm' }
+        });
+        console.log('checklist.pdf generated');
+    } finally {
+        await browser.close();
+    }
+})().catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+});
